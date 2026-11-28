@@ -1,0 +1,520 @@
+/**
+ * TechWave Notify — الخادم الكامل (Google Apps Script)
+ * المالك: عبد الرقيب نجيب محمد ناجي حيدان — قناة ابداع تكنولوجي (@TechWavehard)
+ * الإصدار 1.0 — نوفمبر 2026 — ينفذ عقد API في وثيقة SRS (المحور 5) ووثيقة التصميم (المحور 10)
+ *
+ * التركيب المختصر:
+ * 1) شغّل setupOnce() من المحرر مرة واحدة → سيطبع معرف الجدول ومعرف مجلد الوسائط في السجل.
+ * 2) الصق المعرفين في كتلة CONFIG أدناه.
+ * 3) شغّل ONE_TIME_setAdminCode() مرة واحدة لتخزين بصمة رمز الإدارة (ثم احذف رمزك من داخلها).
+ * 4) انشر: Deploy ← Web app ← Execute as: Me ← Anyone → انسخ رابط /exec.
+ */
+
+// ═══════════════ CONFIG — عدّل هنا فقط ═══════════════
+const DB_ID = 'ضع_معرف_الجدول_هنا';           // معرف جدول TWNotify-DB
+const MEDIA_FOLDER_ID = 'ضع_معرف_المجلد_هنا'; // معرف مجلد TWNotify-Media
+const CACHE_SECONDS = 120;                    // كاش الخادم (المستوى 2)
+const APPS_CACHE_SECONDS = 60;                // كاش قائمة التطبيقات
+const TRACK_DEDUPE_SECONDS = 30;              // منع تضخم العدادات من التكرار السريع
+// ══════════════════════════════════════════════════════
+
+const SH = { ann: 'Announcements', apps: 'Apps', set: 'Settings', logs: 'Logs' };
+
+const ANN_HEADERS = ['id','type','title','body','images','links','video_url','priority',
+  'status','publish_at','expiry_at','created_at','updated_at','target_apps','impressions','clicks'];
+const APP_HEADERS = ['app_id','app_name','platform','app_key','active','created_at','last_seen'];
+const SET_HEADERS = ['key','value'];
+const LOG_HEADERS = ['ts','actor','action','details'];
+
+const DEFAULT_SETTINGS = {
+  SIGNATURE: 'من إنتاج قناة ابداع تكنولوجي — TechWavehard',
+  SUBSCRIBE_URL: 'https://www.youtube.com/@TechWavehard?sub_confirmation=1',
+  CHANNEL_URL: 'https://www.youtube.com/@TechWavehard',
+  WHATSAPP_URL: 'https://wa.me/967774871675',
+  TELEGRAM_URL: '',
+  BLOG_URL: 'https://abdohidan.blogspot.com',
+  GITHUB_URL: 'https://github.com/abdohidan2',
+  MAX_ITEMS: '10'
+};
+
+// ═══════════════ Router ═══════════════
+function doGet(e) {
+  try {
+    const p = (e && e.parameter) || {};
+    if (p.page === 'admin') return html_(serveAdmin_());
+    if (p.action === 'check') return json_(check_(p));
+    if (p.action === 'track') return json_(track_(p));
+    return json_({ ok: false, error: 'NOT_FOUND', message: 'unknown action' });
+  } catch (err) { return json_(serverError_(err)); }
+}
+
+function doPost(e) {
+  try {
+    const b = parseBody_(e);
+    if (b.action === 'track') return json_(track_(b));
+    if (!adminOk_(b.admin_key)) return json_({ ok: false, error: 'INVALID_KEY', message: 'admin auth failed' });
+    const map = { admin_list: adminList_, admin_save: adminSave_, admin_delete: adminDelete_,
+                  admin_upload: adminUpload_, admin_apps: adminApps_, admin_settings: adminSettings_ };
+    const fn = map[b.action];
+    if (!fn) return json_({ ok: false, error: 'NOT_FOUND', message: 'unknown admin action' });
+    return json_(fn(b));
+  } catch (err) { return json_(serverError_(err)); }
+}
+
+// ═══════════════ المتصل الرئيسي للعملاء: check ═══════════════
+function check_(p) {
+  if (!p.app_id || !p.key) return err_('INVALID_KEY', 'missing app_id/key');
+  const app = appOk_(p.app_id, p.key);
+  if (!app.ok) return app;
+  const cache = CacheService.getScriptCache();
+  const ck = 'items_' + p.app_id;
+  const cached = cache.get(ck);
+  if (cached) return JSON.parse(cached);            // المستوى 2 من الكاش
+  const maxItems = Math.max(1, Number(settings_().MAX_ITEMS || 10));
+  const rows = readAnnouncements_(500);             // آخر 500 صف فقط
+  const items = buildItems_(rows, p.app_id, maxItems);
+  const lastId = String(p.last_id || '');
+  const hasNew = items.length > 0 && items[0].id !== lastId;
+  const out = {
+    ok: true, app: p.app_id,
+    has_new: hasNew,
+    latest_id: items.length ? items[0].id : (lastId || ''),
+    server_time: new Date().toISOString(),
+    items: hasNew ? items : [],
+    signature: settings_().SIGNATURE || '',
+    owner: owner_()
+  };
+  cache.put(ck, JSON.stringify(out), CACHE_SECONDS);
+  return out;
+}
+
+function buildItems_(rows, appId, maxItems) {
+  const now = new Date();
+  return rows
+    .filter(r => r.status === 'published')
+    .filter(r => !r.publish_at || new Date(r.publish_at) <= now)
+    .filter(r => !r.expiry_at || new Date(r.expiry_at) > now)
+    .filter(r => {
+      const t = parseJsonSafe_(r.target_apps, []);
+      return !t.length || t.indexOf(appId) !== -1;
+    })
+    .sort((a, b) => (Number(b.priority) || 0) - (Number(a.priority) || 0) ||
+                    String(b.published_at || b.publish_at || '').localeCompare(String(a.published_at || a.publish_at || '')))
+    .slice(0, maxItems)
+    .map(r => ({
+      id: r.id, type: r.type || 'banner', title: r.title || '', body: r.body || '',
+      images: parseJsonSafe_(r.images, []),
+      links: parseJsonSafe_(r.links, []),
+      video_url: r.video_url || '',
+      priority: Number(r.priority) || 0,
+      published_at: iso_(r.publish_at || r.created_at)
+    }));
+}
+
+// ═══════════════ التتبع: track (impression/click) ═══════════════
+function track_(b) {
+  if (!b.app_id || !b.key) return err_('INVALID_KEY', 'missing app_id/key');
+  const app = appOk_(b.app_id, b.key);
+  if (!app.ok) return app;
+  if (!b.announcement_id || (b.event !== 'impression' && b.event !== 'click')) {
+    return err_('NOT_FOUND', 'bad track payload');
+  }
+  const cache = CacheService.getScriptCache();
+  const dk = 'tr_' + b.app_id + '_' + b.announcement_id + '_' + b.event;
+  if (cache.get(dk)) return { ok: true, deduped: true };   // التكرار السريع لا يضاعف العدادات
+  cache.put(dk, '1', TRACK_DEDUPE_SECONDS);
+  const sh = annSheet_();
+  const data = sh.getDataRange().getValues();
+  const col = { impressions: 15, clicks: 16 };             // عمودان من آخر الجدول (فهرس 1-based)
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][0] === b.announcement_id) {
+      const name = b.event === 'impression' ? 'impressions' : 'clicks';
+      const cur = Number(data[i][col[name] - 1]) || 0;
+      sh.getRange(i + 1, col[name]).setValue(cur + 1);
+      return { ok: true };
+    }
+  }
+  return { ok: true, note: 'announcement not found (ignored)' };
+}
+
+// ═══════════════ المصادقة ═══════════════
+function adminOk_(k) {
+  if (!k) return false;
+  const h = PropertiesService.getScriptProperties().getProperty('ADMIN_HASH');
+  return !!h && sha256_(k) === h;
+}
+
+function appOk_(appId, key) {
+  const cache = CacheService.getScriptCache();
+  const ck = 'apps_list';
+  let apps = parseJsonSafe_(cache.get(ck), null);
+  if (!apps) {
+    apps = readSheet_(appsSheet_()).map(r => ({
+      app_id: String(r.app_id || '').trim(), app_key: String(r.app_key || '').trim(),
+      active: String(r.active).toLowerCase() === 'true' || r.active === true || r.active === 1
+    })).filter(x => x.app_id !== '');
+    cache.put(ck, JSON.stringify(apps), APPS_CACHE_SECONDS);
+  }
+  const want = String(appId || '').trim();
+  const a = apps.filter(x => x.app_id === want)[0];
+  if (!a) {
+    const known = apps.map(x => x.app_id).join(', ') || 'none — ورقة Apps فارغة أو رؤوس أعمدة غير صحيحة';
+    return err_('APP_NOT_ACTIVE', 'unknown app_id "' + want + '" (registered: ' + known + ')');
+  }
+  if (String(a.app_key) !== String(key)) return err_('INVALID_KEY', 'bad app key');
+  if (!a.active) return err_('APP_NOT_ACTIVE', 'app disabled');
+  return { ok: true };
+}
+
+// ═══════════════ عمليات الإدارة ═══════════════
+function adminList_(b) {
+  const f = b.filter || 'all';
+  const rows = readAnnouncements_(1000).reverse(); // الأحدث أولًا
+  const items = rows.filter(r => f === 'all' || r.status === f)
+    .map(r => ({
+      id: r.id, type: r.type, title: r.title, status: r.status,
+      priority: Number(r.priority) || 0,
+      impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0,
+      created_at: iso_(r.created_at), publish_at: iso_(r.publish_at),
+      body: r.body || '', images: parseJsonSafe_(r.images, []),
+      links: parseJsonSafe_(r.links, []), video_url: r.video_url || '',
+      expiry_at: iso_(r.expiry_at), target_apps: parseJsonSafe_(r.target_apps, [])
+    }));
+  const stats = {
+    total: rows.length,
+    published: rows.filter(r => r.status === 'published').length,
+    impressions: rows.reduce((s, r) => s + (Number(r.impressions) || 0), 0),
+    clicks: rows.reduce((s, r) => s + (Number(r.clicks) || 0), 0)
+  };
+  return { ok: true, items: items, stats: stats };
+}
+
+function adminSave_(b) {
+  const it = b.item || {};
+  if (!it.title || String(it.title).length > 120) return err_('SERVER_ERROR', 'title required (≤120)');
+  if (String(it.body || '').length > 1000) return err_('SERVER_ERROR', 'body too long (≤1000)');
+  const type = ['video', 'popup', 'update', 'banner'].indexOf(it.type) !== -1 ? it.type : 'banner';
+  const status = ['published', 'draft', 'archived'].indexOf(it.status) !== -1 ? it.status : 'draft';
+  const sh = annSheet_();
+  const data = sh.getDataRange().getValues();
+  const nowIso = new Date().toISOString();
+  let row;
+  if (it.id) {
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === it.id) {
+        row = data[i];
+        break;
+      }
+    }
+    if (!row) return err_('NOT_FOUND', 'id not found');
+  } else {
+    row = new Array(ANN_HEADERS.length).fill('');
+    row[0] = nextAnnouncementId_(data);
+    row[11] = nowIso;                                  // created_at
+    row[14] = 0; row[15] = 0;                          // impressions, clicks
+  }
+  row[1] = type; row[2] = it.title; row[3] = it.body || '';
+  row[4] = JSON.stringify(toArr_(it.images));
+  row[5] = JSON.stringify(toArr_(it.links));
+  row[6] = it.video_url || '';
+  row[7] = Math.min(10, Math.max(1, Number(it.priority) || 5));
+  row[8] = status;
+  row[9] = it.publish_at ? String(it.publish_at) : (status === 'published' ? nowIso : '');
+  row[10] = it.expiry_at ? String(it.expiry_at) : '';
+  row[12] = nowIso;                                    // updated_at
+  row[13] = JSON.stringify(toArr_(it.target_apps));
+  writeRow_(sh, row, data, it.id);
+  invalidate_();
+  logAction_('admin', 'save', row[0] + ' / ' + status);
+  return { ok: true, id: row[0] };
+}
+
+function adminDelete_(b) {
+  const sh = annSheet_();
+  const data = sh.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][0] === b.id) {
+      sh.deleteRow(i + 1);
+      invalidate_();
+      logAction_('admin', 'delete', b.id);
+      return { ok: true };
+    }
+  }
+  return err_('NOT_FOUND', 'id not found');
+}
+
+function adminUpload_(b) {
+  if (!b.data) return err_('SERVER_ERROR', 'missing data');
+  const folder = DriveApp.getFolderById(MEDIA_FOLDER_ID);
+  const b64 = String(b.data).replace(/^data:[^;]+;base64,/, '');
+  const safeName = String(b.filename || 'image.png').replace(/[^\w.\-\u0600-\u06FF]/g, '_');
+  const blob = Utilities.newBlob(Utilities.base64Decode(b64), '', Utilities.formatDate(new Date(), 'GMT', 'yyyyMMdd-HHmmss') + '_' + safeName);
+  const file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  logAction_('admin', 'upload', safeName);
+  return {
+    ok: true,
+    url: 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200',
+    download_url: 'https://drive.google.com/uc?export=download&id=' + file.getId()
+  };
+}
+
+function adminApps_(b) {
+  const sh = appsSheet_();
+  const op = b.op || 'list';
+  if (op === 'list') return { ok: true, apps: readSheet_(sh).map(appOut_) };
+  const data = sh.getDataRange().getValues();
+  if (op === 'save') {
+    if (!b.app || !b.app.app_id || !b.app.app_name) return err_('SERVER_ERROR', 'app_id/app_name required');
+    const appId = String(b.app.app_id).trim();
+    let key = '', found = -1, active = true;
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]).trim() === appId) { found = i; key = data[i][3]; active = String(data[i][4]).toLowerCase() !== 'false'; break; }
+    }
+    if (found === -1) key = b.app.app_key || Utilities.getUuid().replace(/-/g, '').slice(0, 24);
+    const row = [appId, b.app.app_name, b.app.platform || '', key,
+                 b.app.active === undefined ? active : !!b.app.active, iso_(found === -1 ? new Date() : data[found][5]), ''];
+    if (found === -1) sh.appendRow(row); else sh.getRange(found + 1, 1, 1, row.length).setValues([row]);
+    invalidate_();
+    logAction_('admin', 'apps.save', appId);
+    return { ok: true, app: appOut_(objFromArr_(APP_HEADERS, row)) };
+  }
+  if (op === 'toggle') {
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === b.app_id) {
+        const cur = String(data[i][4]).toLowerCase() === 'true';
+        sh.getRange(i + 1, 5).setValue(!cur);
+        invalidate_();
+        logAction_('admin', 'apps.toggle', b.app_id + ' → ' + (!cur));
+        return { ok: true, active: !cur };
+      }
+    }
+    return err_('NOT_FOUND', 'app not found');
+  }
+  if (op === 'delete') {
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === b.app_id) {
+        sh.deleteRow(i + 1);
+        invalidate_();
+        logAction_('admin', 'apps.delete', b.app_id);
+        return { ok: true };
+      }
+    }
+    return err_('NOT_FOUND', 'app not found');
+  }
+  return err_('NOT_FOUND', 'unknown op');
+}
+
+/** للتشخيص من المحرر: يطبع ورقة Apps كما يقرأها الخادم (شغّلها وافتح سجل التنفيذ). */
+function debugApps() {
+  const sh = appsSheet_();
+  const data = sh.getDataRange().getValues();
+  console.log('رؤوس الأعمدة كما تقرأها readSheet_:', JSON.stringify(data[0]));
+  console.log('عدد التطبيقات:', Math.max(0, data.length - 1));
+  console.log('الصفوف:', JSON.stringify(readSheet_(sh), null, 2));
+}
+
+function adminSettings_(b) {
+  const sh = setSheet_();
+  if (b.settings && typeof b.settings === 'object') {
+    const data = sh.getDataRange().getValues();
+    const idx = {};
+    for (let i = 1; i < data.length; i++) idx[data[i][0]] = i + 1;
+    Object.keys(b.settings).forEach(function (k) {
+      const v = String(b.settings[k]);
+      if (idx[k]) sh.getRange(idx[k], 2).setValue(v);
+      else sh.appendRow([k, v]);
+    });
+    invalidate_();
+    logAction_('admin', 'settings', Object.keys(b.settings).join(','));
+  }
+  return { ok: true, settings: settings_() };
+}
+
+// ═══════════════ القراءة المساعدة ═══════════════
+function readSheet_(sh) {
+  const data = sh.getDataRange().getValues();
+  if (data.length < 2) return [];
+  const head = data[0];
+  const out = [];
+  for (let i = 1; i < data.length; i++) {
+    const o = {};
+    head.forEach(function (h, c) { o[h] = data[i][c]; });
+    out.push(o);
+  }
+  return out;
+}
+
+function readAnnouncements_(limit) {
+  const rows = readSheet_(annSheet_());
+  return rows.slice(Math.max(0, rows.length - limit));
+}
+
+function settings_() {
+  const cache = CacheService.getScriptCache();
+  let s = parseJsonSafe_(cache.get('settings_obj'), null);
+  if (!s) {
+    s = {};
+    readSheet_(setSheet_()).forEach(function (r) { if (r.key !== '') s[r.key] = r.value; });
+    Object.keys(DEFAULT_SETTINGS).forEach(function (k) { if (s[k] === undefined || s[k] === '') s[k] = DEFAULT_SETTINGS[k]; });
+    cache.put('settings_obj', JSON.stringify(s), CACHE_SECONDS);
+  }
+  return s;
+}
+
+function owner_() {
+  const s = settings_();
+  return {
+    channel: 'ابداع تكنولوجي',
+    channel_url: s.CHANNEL_URL || '',
+    subscribe_url: s.SUBSCRIBE_URL || '',
+    whatsapp_url: s.WHATSAPP_URL || '',
+    telegram_url: s.TELEGRAM_URL || '',
+    blog_url: s.BLOG_URL || '',
+    github_url: s.GITHUB_URL || '',
+    signature: s.SIGNATURE || ''
+  };
+}
+
+function invalidate_() {
+  const cache = CacheService.getScriptCache();
+  const keys = ['settings_obj', 'apps_list'];
+  try { readSheet_(appsSheet_()).forEach(function (a) { keys.push('items_' + a.app_id); }); } catch (e) {}
+  cache.removeAll(keys);
+}
+
+function logAction_(actor, action, details) {
+  try { logsSheet_().appendRow([new Date().toISOString(), actor || '', action || '', String(details || '').slice(0, 500)]); } catch (e) {}
+}
+
+// ═══════════════ أدوات ═══════════════
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function html_(o) { return o; }
+
+function serveAdmin_() {
+  const t = HtmlService.createTemplateFromFile('Admin');
+  t.SCRIPT_URL = (ScriptApp.getService().getUrl() || '');
+  return t.evaluate().setTitle('TechWave Notify — لوحة الإدارة')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function parseBody_(e) {
+  try { return JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
+  catch (x) { return {}; }
+}
+
+function err_(code, message) { return { ok: false, error: code, message: message || '' }; }
+function serverError_(e) { logAction_('server', 'error', (e && e.message) || ''); return err_('SERVER_ERROR', 'internal error'); }
+
+function sha256_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function parseJsonSafe_(s, fallback) {
+  if (s === '' || s === null || s === undefined) return fallback;
+  if (Array.isArray(s)) return s;
+  try { const v = JSON.parse(s); return v === null ? fallback : v; } catch (x) { return fallback; }
+}
+
+function toArr_(v) { return Array.isArray(v) ? v : (v ? [v] : []); }
+function iso_(v) { return (v instanceof Date) ? v.toISOString() : (v ? String(v) : ''); }
+
+function objFromArr_(head, row) {
+  const o = {};
+  head.forEach(function (h, c) { o[h] = row[c]; });
+  return o;
+}
+
+function appOut_(r) {
+  return { app_id: r.app_id, app_name: r.app_name, platform: r.platform || '', app_key: r.app_key || '',
+           active: String(r.active).toLowerCase() !== 'false', created_at: iso_(r.created_at) };
+}
+
+function writeRow_(sh, row, data, existingId) {
+  if (existingId) {
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === existingId) { sh.getRange(i + 1, 1, 1, row.length).setValues([row]); return; }
+    }
+  }
+  sh.appendRow(row);
+}
+
+function nextAnnouncementId_(data) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const today = Utilities.formatDate(new Date(), 'GMT', 'yyyyMMdd');
+    const prefix = 'ANN-' + today + '-';
+    let n = 0;
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]).indexOf(prefix) === 0) n++;
+    }
+    return prefix + ('00' + (n + 1)).slice(-3);
+  } finally { lock.releaseLock(); }
+}
+
+function annSheet_() { return ss_().getSheetByName(SH.ann); }
+function appsSheet_() { return ss_().getSheetByName(SH.apps); }
+function setSheet_() { return ss_().getSheetByName(SH.set); }
+function logsSheet_() { return ss_().getSheetByName(SH.logs); }
+
+function ss_() {
+  if (DB_ID === 'ضع_معرف_الجدول_هنا') {
+    throw new Error('ضع معرف الجدول في DB_ID داخل CONFIG (شغّل setupOnce أولاً وانسخ المعرف من السجل)');
+  }
+  return SpreadsheetApp.openById(DB_ID);
+}
+
+// ═══════════════ الإعداد لمرة واحدة ═══════════════
+/**
+ * تشغيل مرة واحدة من المحرر: ينشئ الجدول والأوراق والمجلد ويطبع المعرفات في سجل التنفيذ.
+ * ثم انسخ المعرفين إلى CONFIG أعلاه.
+ */
+function setupOnce() {
+  const props = PropertiesService.getScriptProperties();
+  let ssId = props.getProperty('SETUP_DB_ID');
+  let folderId = props.getProperty('SETUP_FOLDER_ID');
+  if (!ssId) {
+    const ss = SpreadsheetApp.create('TWNotify-DB');
+    makeSheet_(ss, SH.ann, ANN_HEADERS);
+    makeSheet_(ss, SH.apps, APP_HEADERS);
+    makeSheet_(ss, SH.set, SET_HEADERS);
+    makeSheet_(ss, SH.logs, LOG_HEADERS);
+    ss.deleteSheet(ss.getSheets()[0]);
+    ssId = ss.getId();
+    props.setProperty('SETUP_DB_ID', ssId);
+    const apps = ss.getSheetByName(SH.apps);
+    apps.appendRow(['my-first-app', 'أول برنامج متصل', 'html',
+      Utilities.getUuid().replace(/-/g, '').slice(0, 24), true, new Date().toISOString(), '']);
+    const set = ss.getSheetByName(SH.set);
+    Object.keys(DEFAULT_SETTINGS).forEach(function (k) { set.appendRow([k, DEFAULT_SETTINGS[k]]); });
+    [9, 10, 11, 12].forEach(function (c) { ss.getSheetByName(SH.ann).getRange(2, c, 500, 1).setNumberFormat('@'); });
+  }
+  if (!folderId) {
+    folderId = DriveApp.createFolder('TWNotify-Media').getId();
+    props.setProperty('SETUP_FOLDER_ID', folderId);
+  }
+  console.log('=== انسخ السطرين التاليين إلى CONFIG ===');
+  console.log('DB_ID = \'' + ssId + '\';');
+  console.log('MEDIA_FOLDER_ID = \'' + folderId + '\';');
+  return { db_id: ssId, media_folder_id: folderId };
+}
+
+function makeSheet_(ss, name, headers) {
+  const sh = ss.insertSheet(name);
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+/** تشغيل مرة واحدة: ضع رمز الإدارة بين علامتي التنصيص، شغّل الدالة، ثم احذف الرمز من الكود. */
+function ONE_TIME_setAdminCode() {
+  const code = 'غيّر_هذا_الرمز_ثم_شغل_الدالة_مرة_واحدة';
+  if (code === 'غيّر_هذا_الرمز_ثم_شغل_الدالة_مرة_واحدة') {
+    console.log('⚠ عدّل المتغير code داخل هذه الدالة أولاً ثم أعد التشغيل.');
+    return;
+  }
+  PropertiesService.getScriptProperties().setProperty('ADMIN_HASH', sha256_(code));
+  console.log('تم تخزين بصمة SHA-256 لرمز الإدارة. احذف الرمز من الكود الآن.');
+}
