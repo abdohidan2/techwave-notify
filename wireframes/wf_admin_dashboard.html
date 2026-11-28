@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<style>
+:root{--navy:#162235;--accent:#2AA5C9;--accent2:#1B6B7A;--surface:#F4F8FC;--line:#D9E2EC;--mut:#6878A0;--ok:#2E9E5B;--bad:#D64541}
+*{box-sizing:border-box;margin:0;font-family:'FreeSans','FreeSerif',sans-serif}
+body{background:#E9EEF4;width:1000px;height:720px;padding:0}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:12px 22px}
+.top .ic{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--navy));display:flex;align-items:center;justify-content:center;font-size:17px}
+.top b{font-size:16px}
+.top span{color:#8FD4EA;font-size:12px}
+.top .sp{flex:1}
+.top button{background:var(--accent);border:0;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:bold;font-family:inherit}
+.top .out{background:transparent;border:1px solid #4A6580;color:#B0C4D8}
+.wrap{padding:18px 22px}
+.cards{display:flex;gap:12px;margin-bottom:16px}
+.c{flex:1;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:12px 16px}
+.c b{font-size:22px;color:var(--navy);display:block}
+.c span{font-size:12px;color:var(--mut)}
+.c.acc b{color:var(--accent2)}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tab{background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:5px 16px;font-size:12.5px;color:var(--mut)}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:bold}
+.tbl{background:#fff;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:var(--surface);color:var(--navy);padding:9px 12px;text-align:right;font-size:12px;border-bottom:1.5px solid var(--line)}
+td{padding:9px 12px;color:#33465C;border-bottom:1px solid #ECF1F6}
+.badge{font-size:10.5px;padding:2px 10px;border-radius:12px;font-weight:bold}
+.pub{background:#EDF7F0;color:#1E5E38}.dr{background:#FDF6F0;color:#8A5A22}.arc{background:#F3F4F6;color:#6878A0}
+.type{background:#EDF6FA;color:var(--accent2)}
+a.act{color:var(--accent2);text-decoration:none;margin-left:8px;font-size:12px}
+a.del{color:var(--bad)}
+.pill{display:flex;gap:6px;align-items:center}
+.bar40{height:5px;background:#E4EAF1;border-radius:4px;width:70px}.bar40 i{display:block;height:5px;background:var(--accent);border-radius:4px;width:62%}
+.sig{margin-top:14px;text-align:center;color:#9AA6B2;font-size:11.5px}
+</style></head><body>
+<div class="top"><div class="ic">📣</div><div><b>TechWave Notify — لوحة الإدارة</b><br><span>مرحباً عبد الرقيب • قناة ابداع تكنولوجي</span></div><div class="sp"></div><button>＋ إشعار جديد</button><button class="out">خروج</button></div>
+<div class="wrap">
+<div class="cards">
+<div class="c"><b>42</b><span>إجمالي الإشعارات</span></div>
+<div class="c acc"><b>38</b><span>منشورة حالياً</span></div>
+<div class="c"><b>12,480</b><span>مرات الظهور (إجمالي)</span></div>
+<div class="c"><b>3,214</b><span>نقرات على الروابط</span></div>
+</div>
+<div class="tabs"><div class="tab on">الكل</div><div class="tab">منشورة</div><div class="tab">مسودات</div><div class="tab">مؤرشفة</div><div class="tab">⚙ التطبيقات والإعدادات</div></div>
+<div class="tbl"><table>
+<tr><th>العنوان</th><th>النوع</th><th>الحالة</th><th>الظهور / النقرات</th><th>التاريخ</th><th>إجراءات</th></tr>
+<tr><td>🎬 فيديو جديد: شرح تركيب نظام الإشعارات خطوة بخطوة</td><td><span class="badge type">فيديو</span></td><td><span class="badge pub">منشور</span></td><td><div class="pill"><div class="bar40"><i></i></div>1,842 / 610</div></td><td>2026-11-20</td><td><a class="act" href="#">تعديل</a><a class="act" href="#">أرشفة</a><a class="act del" href="#">حذف</a></td></tr>
+<tr><td>🛠 تحديث الأداة 2.1 — إصلاحات وإضافة تصدير PDF</td><td><span class="badge type">تحديث</span></td><td><span class="badge pub">منشور</span></td><td><div class="pill"><div class="bar40"><i></i></div>952 / 288</div></td><td>2026-11-17</td><td><a class="act" href="#">تعديل</a><a class="act" href="#">أرشفة</a><a class="act del" href="#">حذف</a></td></tr>
+<tr><td>📢 دعوة: جلسة أسئلة وأجوبة على قناة ابداع تكنولوجي</td><td><span class="badge type">منبثق</span></td><td><span class="badge pub">منشور</span></td><td><div class="pill"><div class="bar40"><i></i></div>1,233 / 174</div></td><td>2026-11-14</td><td><a class="act" href="#">تعديل</a><a class="act" href="#">أرشفة</a><a class="act del" href="#">حذف</a></td></tr>
+<tr><td>📝 مقال جديد بالمدونة: أفضل إضافات ووردبريس 2026</td><td><span class="badge type">بانر</span></td><td><span class="badge dr">مسودة</span></td><td>—</td><td>2026-11-12</td><td><a class="act" href="#">تعديل</a><a class="act" href="#">نشر</a><a class="act del" href="#">حذف</a></td></tr>
+<tr><td>🎬 خلاصة سلسلة الأتمتة — الجزء الأخير</td><td><span class="badge type">فيديو</span></td><td><span class="badge arc">مؤرشف</span></td><td><div class="pill"><div class="bar40"><i></i></div>2,705 / 902</div></td><td>2026-10-30</td><td><a class="act" href="#">إعادة نشر</a><a class="act del" href="#">حذف</a></td></tr>
+</table></div>
+<div class="sig">من إنتاج قناة ابداع تكنولوجي — TechWavehard • © 2026 عبد الرقيب حيدان</div>
+</div>
+</body></html>

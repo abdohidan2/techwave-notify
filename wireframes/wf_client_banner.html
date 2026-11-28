@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<style>
+:root{--navy:#162235;--accent:#2AA5C9;--accent2:#1B6B7A;--surface:#F4F8FC;--line:#D9E2EC;--mut:#6878A0}
+*{box-sizing:border-box;margin:0;font-family:'FreeSans','FreeSerif',sans-serif}
+body{background:#E9EEF4;width:390px;height:800px;padding:14px}
+.phone{background:#fff;width:362px;height:772px;border-radius:18px;box-shadow:0 10px 30px rgba(22,34,53,.2);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.appbar{background:var(--navy);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+.appbar .ic{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--navy));display:flex;align-items:center;justify-content:center;font-size:15px}
+.appbar b{font-size:14.5px}
+.appbar span{display:block;font-size:10.5px;color:#8FD4EA;font-weight:normal}
+.content{flex:1;padding:14px;overflow:hidden}
+.item{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.item .sq{width:46px;height:46px;border-radius:8px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:20px}
+.item b{font-size:12.5px;color:var(--navy);display:block}
+.item span{font-size:10.5px;color:var(--mut);display:block;margin-top:2px}
+.banner{position:absolute;top:64px;right:12px;left:12px;background:#fff;border:1.5px solid var(--accent);border-radius:12px;box-shadow:0 8px 24px rgba(22,34,53,.25);padding:10px 12px;display:flex;gap:10px;align-items:center;animation:drop .3s}
+.banner .img{width:58px;height:42px;border-radius:7px;background:linear-gradient(135deg,#26405C,#2AA5C9);flex-shrink:0}
+.banner .txt{flex:1}
+.banner b{font-size:12px;color:var(--navy);display:block}
+.banner span{font-size:10px;color:var(--mut);display:block;margin-top:2px}
+.banner .go{background:var(--accent);color:#fff;font-size:11px;border-radius:7px;padding:6px 12px;font-weight:bold;white-space:nowrap}
+.banner .x{color:var(--mut);font-size:13px;align-self:flex-start;margin-top:-3px;margin-left:2px}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+.callout{background:#EDF6FA;border:1.5px dashed var(--accent);border-radius:10px;padding:9px 12px;font-size:10.5px;color:var(--accent2);line-height:1.6;margin-top:6px}
+.sig{background:var(--surface);border-top:1px solid var(--line);padding:9px;text-align:center;font-size:10px;color:#9AA6B2}
+</style></head><body>
+<div class="phone">
+<div class="appbar"><div class="ic">🧰</div><div><b>أداة تنظيم الملفات — من قناة ابداع تكنولوجي</b><span>الإصدار 2.1</span></div></div>
+
+<div class="banner"><div class="img"></div><div class="txt"><b>🎬 فيديو جديد: شرح تركيب نظام الإشعارات</b><span>نُشر اليوم • 8 دقائق مشاهدة</span></div><div class="go">شاهد الآن</div><div class="x">✕</div></div>
+
+<div class="content" style="margin-top:64px">
+<div class="item"><div class="sq">📁</div><div><b>فرز المجلدات تلقائياً</b><span>آخر استخدام: أمس 21:40</span></div></div>
+<div class="item"><div class="sq">🗜</div><div><b>ضغط الدفعة الجديدة</b><span>جاهز للاستخدام</span></div></div>
+<div class="item"><div class="sq">📊</div><div><b>تقرير النتائج الأخير</b><span>12 ملف تم تنظيفه</span></div></div>
+<div class="item"><div class="sq">🔄</div><div><b>فحص التحديثات</b><span>أنت على أحدث إصدار 2.1</span></div></div>
+<div class="callout">💡 هذا البانر جاء من نظام TechWave Notify: ظهر مرة واحدة عند فتح البرنامج، وأُخفي بعد الضغط على ✕ أو «شاهد الآن»، ولا يظهر مرة أخرى لنفس الإشعار.</div>
+</div>
+
+<div class="sig">من إنتاج قناة ابداع تكنولوجي — TechWavehard • © 2026 عبد الرقيب حيدان</div>
+</div>
+</body></html>

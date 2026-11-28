@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<style>
+:root{--navy:#162235;--accent:#2AA5C9;--accent2:#1B6B7A;--surface:#F4F8FC;--line:#D9E2EC;--mut:#6878A0;--ok:#2E9E5B}
+*{box-sizing:border-box;margin:0;font-family:'FreeSans','FreeSerif',sans-serif}
+body{background:#E9EEF4;width:1000px;height:780px}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding:11px 22px;font-size:15px;font-weight:bold}
+.top span{color:#8FD4EA;font-size:12px;font-weight:normal}
+.wrap{display:flex;gap:16px;padding:16px 22px}
+.form{flex:1.5;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:16px 18px}
+.form h3{color:var(--navy);font-size:14.5px;margin-bottom:10px}
+label{display:block;font-size:12.5px;color:var(--navy);margin:10px 0 4px;font-weight:bold}
+input,select,textarea{width:100%;padding:9px 12px;border:1.6px solid var(--line);border-radius:8px;font-size:13px;background:var(--surface);font-family:inherit}
+textarea{height:64px;resize:none}
+.row2{display:flex;gap:10px}.row2>div{flex:1}
+.uploads{display:flex;gap:8px;margin-top:4px}
+.up{width:84px;height:60px;border-radius:8px;background:linear-gradient(135deg,#1E3A5F,#2AA5C9);color:#fff;display:flex;align-items:flex-end;padding:4px;font-size:9px;position:relative}
+.up:nth-child(2){background:linear-gradient(135deg,#26405C,#1B6B7A)}
+.add{width:84px;height:60px;border:1.6px dashed var(--accent);border-radius:8px;color:var(--accent2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;background:#F6FBFD}
+.linkrow{display:flex;gap:8px;margin-top:6px}.linkrow input{background:#fff}
+.linkrow .lbl{flex:0.8}.linkrow .url{flex:2}
+.mini{font-size:11px;color:var(--mut);margin-top:3px}
+.actions{display:flex;gap:10px;margin-top:16px}
+.actions button{padding:10px 22px;border:0;border-radius:8px;font-size:13.5px;font-weight:bold;font-family:inherit}
+.b1{background:var(--accent);color:#fff}.b2{background:#fff;border:1.5px solid var(--line)!important;color:var(--mut)}
+.prev{flex:1;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:14px}
+.prev h3{color:var(--navy);font-size:14.5px;margin-bottom:10px}
+.mock{background:#E9EEF4;border-radius:10px;padding:14px}
+.banner{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:10px;display:flex;gap:10px;align-items:center}
+.banner img{width:64px;height:44px;border-radius:6px;background:linear-gradient(135deg,#26405C,#2AA5C9)}
+.banner b{font-size:12.5px;color:var(--navy);display:block}
+.banner span{font-size:11px;color:var(--mut);display:block;margin-top:2px}
+.banner .go{background:var(--accent);color:#fff;font-size:11px;border-radius:6px;padding:5px 12px;white-space:nowrap;font-weight:bold}
+.popup{background:#fff;border-radius:12px;box-shadow:0 8px 22px rgba(22,34,53,.2);padding:12px;margin-top:14px;text-align:center}
+.popup .img{height:90px;border-radius:8px;background:linear-gradient(135deg,#1E3A5F,#2AA5C9)}
+.popup b{font-size:13px;color:var(--navy);display:block;margin-top:8px}
+.popup p{font-size:11px;color:var(--mut);margin-top:4px;line-height:1.5}
+.popup .go{display:inline-block;background:var(--accent);color:#fff;font-size:11.5px;border-radius:7px;padding:6px 16px;margin-top:8px;font-weight:bold}
+.popup .later{display:inline-block;color:var(--mut);font-size:11px;margin-right:10px}
+.psig{color:#9AA6B2;font-size:9.5px;text-align:center;margin-top:10px}
+.sig{margin-top:12px;text-align:center;color:#9AA6B2;font-size:11.5px}
+</style></head><body>
+<div class="top">＋ إشعار جديد — TechWave Notify <span>| مثال: فيديو جديد على يوتيوب</span></div>
+<div class="wrap">
+<div class="form">
+<h3>محتوى الإشعار</h3>
+<div class="row2"><div><label>النوع</label><select><option>🎬 فيديو جديد (video)</option><option>📢 رسالة منبثقة (popup)</option><option>🛠 تحديث برنامج (update)</option><option>📰 بانر إخباري (banner)</option></select></div><div><label>الاستهداف</label><select><option>كل التطبيقات (*)</option><option>برنامج: أداة الضغط</option><option>برنامج: منظم الملفات</option></select></div></div>
+<label>العنوان</label><input value="🎬 فيديو جديد: شرح تركيب نظام الإشعارات خطوة بخطوة">
+<label>النص</label><textarea>نشرت اليوم شرحاً كاملاً لكيفية تركيب نظام الإشعارات في برامجك مجاناً… شاهد الفيديو وأخبرني برأيك في التعليقات!</textarea>
+<label>الصور (يمكن إضافة أكثر من صورة)</label>
+<div class="uploads"><div class="up">غلاف-الفيديو.png</div><div class="up">لقطة-اللوحة.png</div><div class="add">＋ إضافة صورة</div></div>
+<label>روابط إضافية (اختياري)</label>
+<div class="linkrow"><input class="lbl" value="زر: شاهد الآن"><input class="url" dir="ltr" value="https://youtu.be/xxxxx"></div>
+<div class="linkrow"><input class="lbl" value="زر: قناة ابداع تكنولوجي"><input class="url" dir="ltr" value="https://www.youtube.com/@TechWavehard?sub_confirmation=1"></div>
+<div class="mini">＋ إضافة رابط — حقل رابط الفيديو الرئيسي (video_url) موجود أعلاه تلقائياً للنوع «فيديو»</div>
+<div class="row2" style="margin-top:8px"><div><label>الأولوية (1–10)</label><input value="8"></div><div><label>النشر</label><select><option>نشر فوري</option><option>حفظ كمسودة</option><option>نشر مؤجل</option></select></div></div>
+<div class="actions"><button class="b1">🚀 نشر الإشعار الآن</button><button class="b2">حفظ كمسودة</button></div>
+</div>
+<div class="prev">
+<h3>معاينة حية</h3>
+<div class="mock">
+<div style="font-size:11px;color:var(--mut);margin-bottom:6px">كما ستظهر في التطبيق — بانر:</div>
+<div class="banner"><div class="img" style="width:64px;height:44px"></div><div style="flex:1"><b>فيديو جديد: شرح تركيب نظام الإشعارات</b><span>قبل ساعتين • قناة ابداع تكنولوجي</span></div><div class="go">شاهد الآن</div></div>
+<div style="font-size:11px;color:var(--mut);margin:14px 0 6px">كما ستظهر — رسالة منبثقة:</div>
+<div class="popup"><div class="img"></div><b>فيديو جديد على القناة</b><p>نشرت اليوم شرحاً كاملاً لكيفية تركيب نظام الإشعارات في برامجك مجاناً</p><span class="go">شاهد الآن</span><span class="later">لاحقاً</span><div class="psig">من إنتاج قناة ابداع تكنولوجي — TechWavehard</div></div>
+</div>
+<div class="sig">من إنتاج قناة ابداع تكنولوجي — TechWavehard</div>
+</div>
+</div>
+</body></html>
