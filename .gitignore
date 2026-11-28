@@ -1,0 +1,11 @@
+# ملفات النظام
+*.DS_Store
+Thumbs.db
+desktop.ini
+
+# بيئات التطوير
+node_modules/
+__pycache__/
+*.log
+.vscode/
+.idea/
