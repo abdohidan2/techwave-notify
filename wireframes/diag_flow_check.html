@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<style>
+:root{--navy:#162235;--accent:#2AA5C9;--accent2:#1B6B7A;--surface:#F4F8FC;--line:#D9E2EC;--mut:#6878A0;--ok:#2E9E5B}
+*{box-sizing:border-box;margin:0;font-family:'FreeSans','FreeSerif',sans-serif}
+body{background:#fff;padding:26px;width:1240px}
+h1{font-size:24px;color:var(--navy);margin-bottom:4px}
+.sub{color:var(--mut);font-size:14px;margin-bottom:18px}
+.step{display:flex;gap:14px}
+.num{flex:0 0 46px;height:46px;border-radius:50%;background:var(--accent2);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:bold}
+.card{flex:1;background:var(--surface);border:1.6px solid var(--line);border-radius:10px;padding:10px 16px;margin-bottom:0}
+.card b{color:var(--navy);font-size:15px}
+.card span{color:#4A6580;font-size:13px;display:block;margin-top:3px;line-height:1.6}
+.down{width:46px;text-align:center;color:var(--accent);font-size:19px;padding:4px 0}
+.branch{display:flex;gap:14px;margin:6px 0 6px 60px}
+.br{flex:1;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.6}
+.br b{font-size:13.5px}
+.br.yes{background:#EDF7F0;border:1.6px solid var(--ok);color:#1E5E38}
+.br.no{background:#FDF6F0;border:1.6px solid #E67E22;color:#8A5A22}
+.tag{display:inline-block;font-size:11px;color:var(--accent2);border:1px solid var(--accent);border-radius:14px;padding:1px 10px;margin-right:8px;vertical-align:middle}
+.sig{margin-top:16px;text-align:center;color:#9AA6B2;font-size:12px;border-top:1px solid var(--line);padding-top:10px}
+</style></head><body>
+<h1>تدفق الفحص — ماذا يحدث عندما يفتح المستخدم البرنامج؟</h1>
+<div class="sub">فحص واحد خفيف عند الإقلاع، صامت تماماً عند غياب الجديد، ولا يُزعج المستخدم أبداً</div>
+
+<div class="step"><div class="num">1</div><div class="card"><b>المستخدم يفتح البرنامج<span class="tag">العميل</span></b><span>SDK العميل يطلق الفحص في الخلفية دون تعطيل واجهة البرنامج (مهلة 5 ثوانٍ).</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">2</div><div class="card"><b>فحص الكاش المحلي<span class="tag">العميل</span></b><span>إن كان آخر فحص أقل من 6 ساعات (localStorage/ملف إعدادات) → تجاهل الفحص هذا اليوم. وإلا يتابع.</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">3</div><div class="card"><b>GET ?action=check&app_id=…&key=…&last_id=…<span class="tag">العميل → API</span></b><span>طلب HTTPS واحد خفيف. الخادم يتحقق من مفتاح التطبيق في جدول Apps ثم يقارن last_id بآخر إشعار منشور.</span></div></div><div class="down">▼</div>
+<div class="branch">
+<div class="br yes"><b>لا جديد (الحالة الشائعة)</b><br>{ok:true, has_new:false} — استجابة خفيفة من الكاش، الشاشة تظهر فوراً كما هي، ولا شيء يُعرض للمستخدم.</div>
+<div class="br no"><b>يوجد إشعار جديد</b><br>{ok:true, has_new:true, items:[…]} — القائمة كاملة بالصور والروابط والتوقيع وروابط القناة.</div>
+</div>
+<div class="down">▼</div>
+<div class="step"><div class="num">4</div><div class="card"><b>العرض حسب النوع<span class="tag">العميل</span></b><span>بانر شريطي أعلى/أسفل الشاشة للنوع banner و video و update — ونافذة منبثقة للنوع popup. يُحفظ المعرف في قائمة «شوهد» حتى لا يُعاد عرضه.</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">5</div><div class="card"><b>قياس الوصول<span class="tag">العميل → API</span></b><span>POST ?action=track يرسل impression عند العرض و click عند الضغط على الرابط — بلا أي بيانات شخصية عن المستخدم.</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">6</div><div class="card"><b>أي فشل؟ صمت تام<span class="tag">العميل</span></b><span>انقطاع الشبكة، خطأ حصة، أو مهلة — يُتجاهل الفشل بصمت ويعمل البرنامج كالمعتاد؛ الفحص القادم في الإقلاع التالي.</span></div></div>
+
+<div class="sig">من إنتاج قناة ابداع تكنولوجي — TechWavehard • © 2026 عبد الرقيب حيدان</div>
+</body></html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<style>
+:root{--navy:#162235;--accent:#2AA5C9;--accent2:#1B6B7A;--surface:#F4F8FC;--line:#D9E2EC;--mut:#6878A0}
+*{box-sizing:border-box;margin:0;font-family:'FreeSans','FreeSerif',sans-serif}
+body{background:#fff;padding:26px;width:1240px}
+h1{font-size:24px;color:var(--navy);margin-bottom:4px}
+.sub{color:var(--mut);font-size:14px;margin-bottom:18px}
+.tbl{border:1.8px solid var(--navy);border-radius:12px;overflow:hidden;background:#fff}
+.tbl .hd{background:var(--navy);color:#fff;padding:8px 14px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.tbl .hd small{color:#8FD4EA;font-size:11.5px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td{border-top:1px solid var(--line);padding:6px 14px;color:#33465C}
+td b{color:var(--navy);font-family:'DejaVu Sans Mono','FreeMono',monospace;font-weight:bold;font-size:12px}
+td span{color:var(--mut);font-size:11.5px}
+.rel{display:flex;justify-content:center;align-items:center;gap:10px;color:var(--accent2);font-size:12.5px;padding:8px 0}
+.rel .l{font-size:18px;color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sig{margin-top:16px;text-align:center;color:#9AA6B2;font-size:12px;border-top:1px solid var(--line);padding-top:10px}
+</style></head><body>
+<h1>نموذج البيانات — جدول واحد في Google Sheets بأربع أوراق</h1>
+<div class="sub">كل ورقة = جدول منطقي. الصف الأول عناوين الأعمدة، وتُقرأ وتُكتب عبر SpreadsheetApp فقط</div>
+<div class="grid">
+<div class="tbl"><div class="hd">Announcements — الإشعارات<small>الجدول الرئيسي</small></div><table>
+<tr><td><b>id</b> <span>معرف فريد ANN-20261122-001</span></td></tr>
+<tr><td><b>title</b> <span>عنوان الإشعار</span></td></tr>
+<tr><td><b>body</b> <span>النص (يدعم أسطر متعددة)</span></td></tr>
+<tr><td><b>type</b> <span>banner | popup | video | update</span></td></tr>
+<tr><td><b>priority</b> <span>رقم 1–10 للترتيب</span></td></tr>
+<tr><td><b>status</b> <span>draft | published | archived</span></td></tr>
+<tr><td><b>apps_target</b> <span>JSON: ["*"] أو معرفات تطبيقات</span></td></tr>
+<tr><td><b>images</b> <span>JSON: روابط صور من Drive (0..n)</span></td></tr>
+<tr><td><b>links</b> <span>JSON: [{label,url}] روابط إضافية</span></td></tr>
+<tr><td><b>video_url</b> <span>رابط فيديو يوتيوب (اختياري)</span></td></tr>
+<tr><td><b>schedule_at / expires_at</b> <span>نشر مؤجل/انتهاء تلقائي (اختياري)</span></td></tr>
+<tr><td><b>impressions / clicks</b> <span>عدادات الوصول من track</span></td></tr>
+<tr><td><b>created_at / updated_at / created_by</b></td></tr>
+</table></div>
+<div>
+<div class="tbl"><div class="hd">Apps — التطبيقات المتصلة</div><table>
+<tr><td><b>app_id</b> <span>معرف البرنامج</span></td></tr>
+<tr><td><b>app_name</b> <span>اسم البرنامج للعرض</span></td></tr>
+<tr><td><b>platform</b> <span>windows | android | web | cli | ios</span></td></tr>
+<tr><td><b>app_key</b> <span>مفتاح مصادقة للفحص</span></td></tr>
+<tr><td><b>active</b> <span>تشغيل/تعطيل التطبيق</span></td></tr>
+<tr><td><b>created_at</b></td></tr>
+</table></div>
+<div class="rel"><span class="l">↔</span> apps_target يشير إلى app_id (استهداف اختياري)</div>
+<div class="tbl"><div class="hd">Settings — الإعدادات والتوقيع</div><table>
+<tr><td><b>SIGNATURE</b> <span>من إنتاج قناة ابداع تكنولوجي — TechWavehard</span></td></tr>
+<tr><td><b>SUBSCRIBE_URL / CHANNEL_URL</b> <span>رابط الاشتراك المباشر والقناة</span></td></tr>
+<tr><td><b>WHATSAPP_URL / TELEGRAM_URL / BLOG_URL</b> <span>روابط التواصل والدروس</span></td></tr>
+<tr><td><b>MAX_ITEMS</b> <span>أقصى عدد إشعارات في الاستجابة</span></td></tr>
+</table></div>
+<div class="tbl" style="margin-top:0"><div class="hd">Logs — سجل العمليات</div><table>
+<tr><td><b>ts</b> <span>تاريخ ووقت العملية</span></td></tr>
+<tr><td><b>actor</b> <span>admin | app:معرف</span></td></tr>
+<tr><td><b>action</b> <span>publish | update | delete | track | login</span></td></tr>
+<tr><td><b>details</b> <span>وصف مختصر</span></td></tr>
+</table></div>
+</div>
+<div class="sig">من إنتاج قناة ابداع تكنولوجي — TechWavehard • © 2026 عبد الرقيب حيدان</div>
+</body></html>

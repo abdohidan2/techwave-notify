@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<style>
+:root{--navy:#162235;--accent:#2AA5C9;--accent2:#1B6B7A;--surface:#F4F8FC;--line:#D9E2EC;--mut:#6878A0}
+*{box-sizing:border-box;margin:0;font-family:'FreeSans','FreeSerif',sans-serif}
+body{background:#fff;padding:26px;width:1240px}
+h1{font-size:24px;color:var(--navy);margin-bottom:4px}
+.sub{color:var(--mut);font-size:14px;margin-bottom:18px}
+.step{display:flex;gap:14px;align-items:stretch;margin-bottom:0}
+.num{flex:0 0 46px;height:46px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:bold}
+.card{flex:1;background:var(--surface);border:1.6px solid var(--line);border-radius:10px;padding:10px 16px}
+.card b{color:var(--navy);font-size:15px}
+.card span{color:#4A6580;font-size:13px;display:block;margin-top:3px;line-height:1.6}
+.who{display:inline-block;font-size:11px;color:var(--accent2);border:1px solid var(--accent);border-radius:14px;padding:1px 10px;margin-right:8px;vertical-align:middle}
+.down{width:46px;text-align:center;color:var(--accent);font-size:19px;padding:4px 0}
+.side{color:var(--mut);font-size:11.5px;margin-top:2px}
+.sig{margin-top:16px;text-align:center;color:#9AA6B2;font-size:12px;border-top:1px solid var(--line);padding-top:10px}
+</style></head><body>
+<h1>تدفق النشر — من كتابة الإشعار إلى ظهوره للجمهور</h1>
+<div class="sub">مثال واقعي: نشر فيديو جديد على يوتيوب مع صورة الغلاف والرابط</div>
+
+<div class="step"><div class="num">1</div><div class="card"><b>المالك يفتح لوحة الإدارة<span class="who">المالك</span></b><span>يتحقق برمز الإدارة، ثم يضغط «إشعار جديد».</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">2</div><div class="card"><b>يملأ النموذج: النوع «فيديو جديد» + العنوان + النص<span class="who">المالك</span></b><span>يرفع صورة الغلاف (أو أكثر)، يضيف رابط الفيديو في حقل video_url وروابط إضافية إن رغب (المدونة، واتساب…).</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">3</div><div class="card"><b>رفع الصور إلى Drive<span class="who">لوحة الإدارة → Apps Script → Drive</span></b><span>admin_upload يحوّل الصور إلى ملفات في مجلد TWNotify-Media بمشاركة «أي شخص لديه الرابط» ويعيد روابط مباشرة قابلة للعرض داخل أي تطبيق.</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">4</div><div class="card"><b>حفظ الإشعار<span class="who">Apps Script → Sheets</span></b><span>admin_save يولّد معرّفاً فريداً (ANN-…)، يكتب الصف في جدول Announcements بحالة published أو draft، ويسجّل العملية في جدول Logs.</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">5</div><div class="card"><b>تجميع الاستجابة وتحديث الكاش<span class="who">Apps Script</span></b><span>الخادم يبني حِزمة JSON (العنوان، النص، الصور، الروابط، التوقيع، روابط القناة) ويحدّث CacheService — الفحوصات اللاحقة خلال 60–120 ثانية تُخدم من الكاش.</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">6</div><div class="card"><b>الفحص التلقائي عند فتح أي برنامج للجمهور<span class="who">تطبيقات العملاء</span></b><span>SDK العميل ينفّذ GET ?action=check&last_id=…؛ الخادم يقارن مع last_id ويُرجع has_new=true مع الإشعارات الجديدة المستهدَفة للتطبيق.</span></div></div><div class="down">▼</div>
+<div class="step"><div class="num">7</div><div class="card"><b>العرض للمستخدم<span class="who">تطبيقات العملاء</span></b><span>حسب النوع: شريط بانر أعلى الشاشة، أو نافذة منبثقة بصورة وزر «شاهد الآن» يفتح رابط يوتيوب — ثم track impression/click لقياس الوصول.</span></div></div>
+
+<div class="sig">من إنتاج قناة ابداع تكنولوجي — TechWavehard • © 2026 عبد الرقيب حيدان</div>
+</body></html>
