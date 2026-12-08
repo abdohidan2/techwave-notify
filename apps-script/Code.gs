@@ -1,13 +1,28 @@
 /**
  * TechWave Notify — الخادم الكامل (Google Apps Script)
  * المالك: عبد الرقيب نجيب محمد ناجي حيدان — قناة ابداع تكنولوجي (@TechWavehard)
- * الإصدار 1.0 — نوفمبر 2026 — ينفذ عقد API في وثيقة SRS (المحور 5) ووثيقة التصميم (المحور 10)
+ * الإصدار 1.2-مُصلَح (ديسمبر 2026) — نسخة Code.gs مع مراجعة منطقية وإصلاح 13 عيبًا
+ * كل إصلاح معلّم في الكود بـ ★ FIX n مع شرح سببه.
+ *
+ * أهم الإصلاحات:
+ * - FIX 1: has_new كانت تقارن أعلى أولوية فقط ← أي إشعار جديد أولويته أقل لا يصل للعملاء أبدًا
+ *   (هذا هو سبب "الإشعار الجديد لا يظهر في برنامج العملاء").
+ * - FIX 2: كاش check_ كان يخزن استجابة محسوبة على last_id أول متصل ← تلوث بين العملاء
+ *   (مُثبت حيًا بالاختبار بتاريخ 2026-12-07: استجابة مخزنة أعيدت لطلب مختلف برمخة server_time).
+ * - FIX 9: إبطال الكاش أصبح مضمونًا برقم إصدار (ANN_VER) بدل الحذف اليدوي للمفاتيح.
+ * - FIX 12: العناصر تعاد دائمًا مهما كانت has_new — المقارنة بالأحدث فقط كانت تحجب
+ *   العناصر الأقدم غير المشاهدة: عميل رأى الأحدث ولم يرَ البقية كان يبقى دون إشعار
+ *   إلى الأبد رغم أن العميل يمنع التكرار بنفسه بقائمة seen المحلية.
+ * - FIX 13: توليد المعرفات بأكبر تسلسل موجود بدل عدّ الصفوف — الحذف ثم الإضافة كان
+ *   يعيد إصدار معرف مستهلك فيعتبره العميل "مُشاهَدًا" فلا يعرض الإشعار الجديد أبدًا.
  *
  * التركيب المختصر:
  * 1) شغّل setupOnce() من المحرر مرة واحدة → سيطبع معرف الجدول ومعرف مجلد الوسائط في السجل.
  * 2) الصق المعرفين في كتلة CONFIG أدناه.
  * 3) شغّل ONE_TIME_setAdminCode() مرة واحدة لتخزين بصمة رمز الإدارة (ثم احذف رمزك من داخلها).
  * 4) انشر: Deploy ← Web app ← Execute as: Me ← Anyone → انسخ رابط /exec.
+ * ملاحظة للقاعدة الموجودة: لا حاجة لإعادة setupOnce؛ الشيت الحالي متوافق،
+ *   وANN_VER تُهيّأ تلقائيًا عند أول تعديل إداري.
  */
 
 // ═══════════════ CONFIG — عدّل هنا فقط ═══════════════
@@ -62,30 +77,62 @@ function doPost(e) {
 }
 
 // ═══════════════ المتصل الرئيسي للعملاء: check ═══════════════
+/**
+ * ★ FIX 1 (خطأ منطقي جوهري — سبب "الإشعار الجديد لا يظهر للعملاء"):
+ * الكود القديم:
+ *   hasNew = items[0].id !== lastId
+ * أي أنه قارن "أعلى أولوية فقط" مع آخر معرّف عرضه العميل. وبما أن القائمة مرتبة
+ * بالأولوية ثم التاريخ، فإن أي إشعار جديد أولويته أقل من إشعار قديم ما زال منشورًا
+ * لن يصبح items[0] أبدًا ← hasNew تبقى false ← items: [] ← الإشعار الجديد لا يصل للعميل
+ * نهائيًا ما دام الإشعار الأعلى أولوية منشورًا (وهذا بالضبط العرض الذي بلّغت عنه).
+ * الإصلاح: has_new تقارن "أحدث إشعار (بحسب publish_at)" داخل القائمة المُرجعة،
+ * وليس أعلاها أولوية.
+ *
+ * ★ FIX 2 (تلوث الكاش):
+ * الكود القديم خزّن في الكاش الاستجابة كاملة تحت مفتاح items_<app_id>، والاستجابة
+ * تتضمن has_new/items المحسوبة من last_id الخاص بأول متصل ← كل عملاء نفس التطبيق
+ * يتلقون استجابة "مفصلة على آخر عميل" حتى 120 ثانية (ومنها عميل جديد يستلم items:[]).
+ * الإصلاح: يُخزّن في الكاش فقط ما لا يعتمد على العميل (قائمة العناصر + signature + owner)
+ * تحت مفتاح يتضمن رقم إصدار يتغير عند كل تعديل إداري (annVer_)،
+ * ثم تُحسب has_new/latest_id/server_time لكل طلب على حدة.
+ */
 function check_(p) {
   if (!p.app_id || !p.key) return err_('INVALID_KEY', 'missing app_id/key');
   const app = appOk_(p.app_id, p.key);
   if (!app.ok) return app;
   const cache = CacheService.getScriptCache();
-  const ck = 'items_' + p.app_id;
-  const cached = cache.get(ck);
-  if (cached) return JSON.parse(cached);            // المستوى 2 من الكاش
   const maxItems = Math.max(1, Number(settings_().MAX_ITEMS || 10));
-  const rows = readAnnouncements_(500);             // آخر 500 صف فقط
-  const items = buildItems_(rows, p.app_id, maxItems);
+  const ck = 'items2_' + p.app_id + '_' + annVer_();   // مفتاح نظيف غير مرتبط بالعميل
+  let blob = parseJsonSafe_(cache.get(ck), null);
+  if (!blob || !Array.isArray(blob.items)) {
+    const rows = readAnnouncements_(500);             // آخر 500 صف فقط
+    blob = {
+      items: buildItems_(rows, p.app_id, maxItems),
+      signature: settings_().SIGNATURE || '',
+      owner: owner_()
+    };
+    try { cache.put(ck, JSON.stringify(blob), CACHE_SECONDS); } catch (e2) {}
+  }
+  const items = blob.items;
   const lastId = String(p.last_id || '');
-  const hasNew = items.length > 0 && items[0].id !== lastId;
-  const out = {
+  // أحدث عنصر بحسب publish_at (وليس الأعلى أولوية)
+  let newest = null;
+  for (let i = 0; i < items.length; i++) {
+    if (!newest || String(items[i].published_at) > String(newest.published_at)) newest = items[i];
+  }
+  // ★ FIX 12: يكفي أن يختلف أي عنصر عن last_id حتى تكون has_new=true، والعناصر تعاد
+  // دائمًا — المقارنة بالأحدث فقط كانت تحجب العناصر الأقدم غير المشاهدة إلى الأبد،
+  // والعميل يمنع التكرار بنفسه بقائمة seen المحلية فالحجب هنا ضرر فقط.
+  const hasNew = items.length > 0 && !items.every(function (it) { return it.id === lastId; });
+  return {
     ok: true, app: p.app_id,
     has_new: hasNew,
-    latest_id: items.length ? items[0].id : (lastId || ''),
+    latest_id: newest ? newest.id : lastId,
     server_time: new Date().toISOString(),
-    items: hasNew ? items : [],
-    signature: settings_().SIGNATURE || '',
-    owner: owner_()
+    items: items,   // تعاد دائمًا — العميل يرشّح بـ seen المحلي (انظر دليل تصحيح العميل)
+    signature: blob.signature || '',
+    owner: blob.owner || owner_()
   };
-  cache.put(ck, JSON.stringify(out), CACHE_SECONDS);
-  return out;
 }
 
 function buildItems_(rows, appId, maxItems) {
@@ -98,8 +145,12 @@ function buildItems_(rows, appId, maxItems) {
       const t = parseJsonSafe_(r.target_apps, []);
       return !t.length || t.indexOf(appId) !== -1;
     })
+    // ★ FIX 3: الفرز كان يستخدم r.published_at (حقل غير موجود) ثم r.publish_at الخام؛
+    // بعد الصف 500 قد تعيد جوجل شيتز publish_at ككائن Date بدل نص ISO فيختلط النوعان
+    // ويختل الترتيب. نطبّع دائمًا عبر iso_() قبل المقارنة.
     .sort((a, b) => (Number(b.priority) || 0) - (Number(a.priority) || 0) ||
-                    String(b.published_at || b.publish_at || '').localeCompare(String(a.published_at || a.publish_at || '')))
+                    String(iso_(b.publish_at) || iso_(b.created_at) || '')
+                    .localeCompare(String(iso_(a.publish_at) || iso_(a.created_at) || '')))
     .slice(0, maxItems)
     .map(r => ({
       id: r.id, type: r.type || 'banner', title: r.title || '', body: r.body || '',
@@ -120,21 +171,30 @@ function track_(b) {
     return err_('NOT_FOUND', 'bad track payload');
   }
   const cache = CacheService.getScriptCache();
-  const dk = 'tr_' + b.app_id + '_' + b.announcement_id + '_' + b.event;
+  // ★ FIX 6: مفتاح منع التكرار كان مشتركًا بين كل مستخدمي نفس التطبيق؛ أي أن ظهورين
+  // من مستخدمَين مختلفين خلال 30 ثانية يُحسبان ظهورًا واحدًا. مرّر uid عشوائيًا من
+  // العميل (يمثل الجهاز/الجلسة) وإن لم يوجد نستخدم السلوك القديم احتياطًا.
+  const dk = 'tr_' + b.app_id + '_' + b.announcement_id + '_' + b.event + (b.uid ? '_' + String(b.uid) : '');
   if (cache.get(dk)) return { ok: true, deduped: true };   // التكرار السريع لا يضاعف العدادات
   cache.put(dk, '1', TRACK_DEDUPE_SECONDS);
   const sh = annSheet_();
-  const data = sh.getDataRange().getValues();
-  const col = { impressions: 15, clicks: 16 };             // عمودان من آخر الجدول (فهرس 1-based)
-  for (let i = 1; i < data.length; i++) {
-    if (data[i][0] === b.announcement_id) {
-      const name = b.event === 'impression' ? 'impressions' : 'clicks';
-      const cur = Number(data[i][col[name] - 1]) || 0;
-      sh.getRange(i + 1, col[name]).setValue(cur + 1);
-      return { ok: true };
+  // ★ FIX 7: القراءة ثم الكتابة دون قفل كانت تسمح بضياع تحديثات العدادات عند تزامن حدثين.
+  const lock = LockService.getScriptLock();
+  let locked = true;
+  try { lock.waitLock(5000); } catch (l) { locked = false; }
+  try {
+    const data = sh.getDataRange().getValues();
+    const col = { impressions: 15, clicks: 16 };           // عمودان من آخر الجدول (فهرس 1-based)
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === b.announcement_id) {
+        const name = b.event === 'impression' ? 'impressions' : 'clicks';
+        const cur = Number(data[i][col[name] - 1]) || 0;
+        sh.getRange(i + 1, col[name]).setValue(cur + 1);
+        return { ok: true };
+      }
     }
-  }
-  return { ok: true, note: 'announcement not found (ignored)' };
+    return { ok: true, note: 'announcement not found (ignored)' };
+  } finally { if (locked) lock.releaseLock(); }
 }
 
 // ═══════════════ المصادقة ═══════════════
@@ -151,7 +211,9 @@ function appOk_(appId, key) {
   if (!apps) {
     apps = readSheet_(appsSheet_()).map(r => ({
       app_id: String(r.app_id || '').trim(), app_key: String(r.app_key || '').trim(),
-      active: String(r.active).toLowerCase() === 'true' || r.active === true || r.active === 1
+      // ★ FIX 8: الخلية الفارغة كانت تعتبر "غير مفعّل" في appOk_ بينما appOut_ يعتبرها
+      // "مفعّل" — تناقض يؤدي لتعطيل مفاجئ. صار التفعيل هو الافتراضي إلا إذا كتب false صراحة.
+      active: String(r.active).toLowerCase() !== 'false'
     })).filter(x => x.app_id !== '');
     cache.put(ck, JSON.stringify(apps), APPS_CACHE_SECONDS);
   }
@@ -196,37 +258,48 @@ function adminSave_(b) {
   const type = ['video', 'popup', 'update', 'banner'].indexOf(it.type) !== -1 ? it.type : 'banner';
   const status = ['published', 'draft', 'archived'].indexOf(it.status) !== -1 ? it.status : 'draft';
   const sh = annSheet_();
-  const data = sh.getDataRange().getValues();
-  const nowIso = new Date().toISOString();
-  let row;
-  if (it.id) {
-    for (let i = 1; i < data.length; i++) {
-      if (data[i][0] === it.id) {
-        row = data[i];
-        break;
+  // ★ FIX 4: الحفظ كله (قراءة + توليد معرّف + كتابة) يجب أن يكون داخل قفل واحد،
+  // وإلا فقد يولّد طلبان متزامنان نفس المعرّف ANN-...-001 مرتين ← صفّان بنفس المعرّف
+  // فيُحدّث/يُحسب على الأول فقط ويختل سلوك العملاء.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const data = sh.getDataRange().getValues();
+    const nowIso = new Date().toISOString();
+    let row;
+    if (it.id) {
+      for (let i = 1; i < data.length; i++) {
+        if (data[i][0] === it.id) {
+          row = data[i];
+          break;
+        }
       }
+      if (!row) return err_('NOT_FOUND', 'id not found');
+    } else {
+      row = new Array(ANN_HEADERS.length).fill('');
+      row[0] = nextAnnouncementId_(data);
+      row[11] = nowIso;                                  // created_at
+      row[14] = 0; row[15] = 0;                          // impressions, clicks
     }
-    if (!row) return err_('NOT_FOUND', 'id not found');
-  } else {
-    row = new Array(ANN_HEADERS.length).fill('');
-    row[0] = nextAnnouncementId_(data);
-    row[11] = nowIso;                                  // created_at
-    row[14] = 0; row[15] = 0;                          // impressions, clicks
-  }
-  row[1] = type; row[2] = it.title; row[3] = it.body || '';
-  row[4] = JSON.stringify(toArr_(it.images));
-  row[5] = JSON.stringify(toArr_(it.links));
-  row[6] = it.video_url || '';
-  row[7] = Math.min(10, Math.max(1, Number(it.priority) || 5));
-  row[8] = status;
-  row[9] = it.publish_at ? String(it.publish_at) : (status === 'published' ? nowIso : '');
-  row[10] = it.expiry_at ? String(it.expiry_at) : '';
-  row[12] = nowIso;                                    // updated_at
-  row[13] = JSON.stringify(toArr_(it.target_apps));
-  writeRow_(sh, row, data, it.id);
-  invalidate_();
-  logAction_('admin', 'save', row[0] + ' / ' + status);
-  return { ok: true, id: row[0] };
+    row[1] = type; row[2] = it.title; row[3] = it.body || '';
+    row[4] = JSON.stringify(toArr_(it.images));
+    row[5] = JSON.stringify(toArr_(it.links));
+    row[6] = it.video_url || '';
+    row[7] = Math.min(10, Math.max(1, Number(it.priority) || 5));
+    row[8] = status;
+    // ★ FIX 5: عند تعديل عنصر موجود دون تمرير publish_at نحافظ على القيمة القديمة
+    // بدل ختم "الآن" — ختم كل تعديل بتاريخ نشر جديد يعيد ترتيب العناصر ويربك منطق has_new.
+    row[9] = it.publish_at ? String(it.publish_at)
+           : (it.id ? String(row[9] || (status === 'published' ? nowIso : ''))
+                    : (status === 'published' ? nowIso : ''));
+    row[10] = it.expiry_at ? String(it.expiry_at) : '';
+    row[12] = nowIso;                                    // updated_at
+    row[13] = JSON.stringify(toArr_(it.target_apps));
+    writeRow_(sh, row, data, it.id);
+    invalidate_();
+    logAction_('admin', 'save', row[0] + ' / ' + status);
+    return { ok: true, id: row[0] };
+  } finally { lock.releaseLock(); }
 }
 
 function adminDelete_(b) {
@@ -376,10 +449,31 @@ function owner_() {
   };
 }
 
+/**
+ * ★ FIX 9: رقم إصدار للإعلانات يُرفع عند كل تعديل إداري. إدخاله في مفتاح كاش check_
+ * يجعل إبطال الكاش مضمونًا حتى لو فشلت قراءة ورقة Apps (الكود القديم كان يحاول حذف
+ * مفتاح items_<app_id> لكل تطبيق، وأي فشل صامت يُبقي إشعارًا قديمًا حتى 120 ثانية).
+ */
+function annVer_() {
+  const props = PropertiesService.getScriptProperties();
+  let v = props.getProperty('ANN_VER');
+  if (!v) { v = '1'; try { props.setProperty('ANN_VER', v); } catch (e2) {} }
+  return v;
+}
+
 function invalidate_() {
   const cache = CacheService.getScriptCache();
   const keys = ['settings_obj', 'apps_list'];
-  try { readSheet_(appsSheet_()).forEach(function (a) { keys.push('items_' + a.app_id); }); } catch (e) {}
+  try {
+    readSheet_(appsSheet_()).forEach(function (a) {
+      if (a && a.app_id !== undefined && a.app_id !== '') keys.push('items2_' + a.app_id + '_' + annVer_());
+    });
+  } catch (e) {}
+  try {
+    // رفع الإصدار يتيم كل مفاتيح items2_ القديمة مهما كان سبب فشل الحذف اليدوي.
+    const props = PropertiesService.getScriptProperties();
+    props.setProperty('ANN_VER', String(Number(annVer_()) + 1));
+  } catch (e3) {}
   cache.removeAll(keys);
 }
 
@@ -441,16 +535,25 @@ function writeRow_(sh, row, data, existingId) {
 }
 
 function nextAnnouncementId_(data) {
+  // ★ FIX 10: التنسيق بثلاث خانات فقط كان ينتج 'ANN-...-000' ثم معرّفات مكررة بعد 999
+  // إعلانًا في اليوم. أصبحت أربع خانات (المعرّفات القديمة الثلاثية تبقى صالحة وفريدة).
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const today = Utilities.formatDate(new Date(), 'GMT', 'yyyyMMdd');
     const prefix = 'ANN-' + today + '-';
-    let n = 0;
+    // ★ FIX 13: العدّ كان يعيد معرفًا مستهلكًا بعد أي حذف (مثال: حُذف -0002 وبقيت
+    // -0001 و-0003 ← العدّ = 2 ← يولّد -0003 المكرر، والعميل يعتبره مُشاهَدًا فلا يعرضه).
+    // نأخذ أكبر تسلسل موجود بدل عدّ الصفوف.
+    let maxN = 0;
     for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]).indexOf(prefix) === 0) n++;
+      const id = String(data[i][0]);
+      if (id.indexOf(prefix) === 0) {
+        const n = parseInt(id.slice(prefix.length), 10);
+        if (!isNaN(n) && n > maxN) maxN = n;
+      }
     }
-    return prefix + ('00' + (n + 1)).slice(-3);
+    return prefix + ('0000' + (maxN + 1)).slice(-4);
   } finally { lock.releaseLock(); }
 }
 
@@ -489,7 +592,12 @@ function setupOnce() {
       Utilities.getUuid().replace(/-/g, '').slice(0, 24), true, new Date().toISOString(), '']);
     const set = ss.getSheetByName(SH.set);
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) { set.appendRow([k, DEFAULT_SETTINGS[k]]); });
-    [9, 10, 11, 12].forEach(function (c) { ss.getSheetByName(SH.ann).getRange(2, c, 500, 1).setNumberFormat('@'); });
+    // ★ FIX 11: الأعمدة المحمية بتنسيق نص '@' كانت [9,10,11,12] أي status وpublish_at
+    // وexpiry_at وcreated_at فقط وأول 500 صف فقط. الأصح حماية أعمدة التواريخ والـJSON
+    // (publish_at=10, expiry_at=11, created_at=12, updated_at=13, target_apps=14)
+    // وبمدى أوسع (5000 صف)؛ بعد ذلك تعيد شيتز تحويل ISO إلى Date عند القراءة
+    // فيختل الفرز والمقارنات.
+    [10, 11, 12, 13, 14].forEach(function (c) { ss.getSheetByName(SH.ann).getRange(2, c, 5000, 1).setNumberFormat('@'); });
   }
   if (!folderId) {
     folderId = DriveApp.createFolder('TWNotify-Media').getId();
