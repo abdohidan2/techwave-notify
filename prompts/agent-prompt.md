@@ -36,7 +36,7 @@ APP_KEY  = 【مفتاح البرنامج من ورقة Apps】
 
 ## 3) عقد API — المرجع الحرفي
 
-### 3.1 الفحص (GET، مرة واحدة عند الإقلاع)
+### 3.1 الفحص (GET — عند الإقلاع ثم دوريًا كل 15 دقيقة)
 
 ```
 GET {ENDPOINT}?action=check&app_id={APP_ID}&key={APP_KEY}&last_id={آخر_معرف_عُرض}
@@ -67,15 +67,20 @@ GET {ENDPOINT}?action=check&app_id={APP_ID}&key={APP_KEY}&last_id={آخر_معر
   "signature": "من إنتاج قناة ابداع تكنولوجي — TechWavehard",
   "owner": {
     "channel": "ابداع تكنولوجي",
+    "channel_url": "https://www.youtube.com/@TechWavehard",
     "subscribe_url": "https://www.youtube.com/@TechWavehard?sub_confirmation=1",
     "whatsapp_url": "https://wa.me/967774871675",
+    "telegram_url": "",
     "blog_url": "https://abdohidan.blogspot.com",
-    "github_url": "https://github.com/abdohidan2"
+    "github_url": "https://github.com/abdohidan2",
+    "signature": "من إنتاج قناة ابداع تكنولوجي — TechWavehard"
   }
 }
 ```
 
-عند لا جديد: `{ "ok": true, "has_new": false }` — ولا شيء يُعرض إطلاقاً.
+عند لا جديد تبقى البنية نفسها و`items` تعاد دائمًا (سيرفر v1.2 — ★ FIX 12) وقد
+تحوي العناصر الحالية؛ `has_new=false` والعميل يرشّح محليًا بقائمة `seen` فلا
+يعرض شيئًا إطلاقًا.
 
 ### 3.2 التتبع (POST، بعد العرض وعند النقر)
 
@@ -86,7 +91,8 @@ POST {ENDPOINT}   جسم JSON بنوع محتوى text/plain:
 
 ### 3.3 أخطاء موحدة — عالجها بالصمت
 
-`INVALID_KEY`, `APP_NOT_ACTIVE`, `NOT_FOUND`, `RATE_LIMITED`, `SERVER_ERROR`
+`INVALID_KEY`, `APP_NOT_ACTIVE`, `NOT_FOUND`, `SERVER_ERROR` — و`RATE_LIMITED`
+محفوظ بالعقد ولا يصدر من الخادم الحالي.
 
 ## 4) سلوك العميل المطلوب (إلزامي)
 
